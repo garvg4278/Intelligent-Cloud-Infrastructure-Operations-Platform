@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, String
+from sqlalchemy import Column, DateTime, Index, String, text
 from sqlalchemy import Enum as SAEnum
 
 from .database import Base
@@ -39,6 +39,19 @@ class Environment(Base):
     """
 
     __tablename__ = "environments"
+    __table_args__ = (
+        # At most ONE non-destroyed environment per type, enforced by the
+        # database. The route's pre-check is only for a friendly message;
+        # without this index two simultaneous POSTs could both pass it and
+        # start two Terraform applies against the same state.
+        Index(
+            "uq_environments_one_active_per_type",
+            "environment_type",
+            unique=True,
+            postgresql_where=text("status != 'destroyed'"),
+            sqlite_where=text("status != 'destroyed'"),
+        ),
+    )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name = Column(String(255), nullable=False, unique=True, index=True)

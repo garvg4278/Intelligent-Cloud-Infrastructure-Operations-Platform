@@ -586,7 +586,7 @@ def test_docs_pages_get_a_csp_that_lets_swagger_render(client):
     # merely starts with the same letters.
     for path in ("/health", "/api/v1/deployments", "/docsx"):
         other = client.get(path, headers={"Authorization": ""})
-        assert "default-src 'none'; frame-ancestors 'none'" == other.headers["Content-Security-Policy"], path
+        assert other.headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'", path
 
 
 def test_security_headers_present_on_success_and_error_responses(client):

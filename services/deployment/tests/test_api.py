@@ -347,3 +347,21 @@ def test_legitimate_image_tags_still_accepted(client, orchestrator, good_tag):
         "/deployments", json={"service_name": "auth", "environment": "local", "image_tag": good_tag}
     )
     assert resp.status_code == 202
+
+
+def test_deployment_trigger_is_attributed_to_the_gateway_verified_user(client, orchestrator, audit_client):
+    client.post(
+        "/deployments",
+        json={"service_name": "auth", "environment": "local", "image_tag": "v1.2.3"},
+        headers={"X-ICOP-User": "alice@example.com"},
+    )
+    triggered = next(c for c in audit_client.calls if c["action"] == "deployment.triggered")
+    assert triggered["actor"] == "alice@example.com"
+    succeeded = next(c for c in audit_client.calls if c["action"] == "deployment.succeeded")
+    assert succeeded["actor"] == "system"  # the worker's own event
+
+
+def test_deployment_without_gateway_identity_is_marked_unattributed(client, orchestrator, audit_client):
+    client.post("/deployments", json={"service_name": "auth", "environment": "local", "image_tag": "v1"})
+    triggered = next(c for c in audit_client.calls if c["action"] == "deployment.triggered")
+    assert triggered["actor"] == "unattributed-internal-call"

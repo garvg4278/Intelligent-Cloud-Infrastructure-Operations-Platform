@@ -31,6 +31,7 @@ module "eks" {
   private_subnet_ids             = module.network.private_subnet_ids
   public_subnet_ids              = module.network.public_subnet_ids
   cluster_endpoint_public_access = true
+  cluster_endpoint_public_access_cidrs = var.eks_public_access_cidrs # who may reach the public API endpoint; never 0.0.0.0/0 (validated in the module)
 
   node_instance_types = var.node_instance_types
   node_desired_size    = var.node_desired_size

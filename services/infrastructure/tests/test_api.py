@@ -263,3 +263,49 @@ def test_readiness_check_returns_503_when_database_is_unreachable(client):
             app.dependency_overrides[get_db] = original_override
         else:
             app.dependency_overrides.pop(get_db, None)
+
+
+def test_database_rejects_second_active_environment_when_the_precheck_loses_a_race(
+    client, terraform, ansible, monkeypatch
+):
+    # Regression for the check-then-act race: two simultaneous POSTs can both
+    # pass the route's "does one exist?" pre-check. Simulate the loser by
+    # blinding the pre-check; the partial unique index must still refuse the
+    # insert, the route must answer 409, and Terraform must run exactly once.
+    first = client.post("/environments", json={"environment_type": "staging"})
+    assert first.status_code == 202
+
+    from app import crud
+
+    monkeypatch.setattr(crud, "get_active_environment_by_type", lambda db, t: None)
+    loser = client.post("/environments", json={"environment_type": "staging"})
+
+    assert loser.status_code == 409
+    assert terraform.applied == ["/terraform/environments/staging"]
+    listed = client.get("/environments", params={"environment_type": "staging"}).json()
+    assert len(listed) == 1
+
+
+def test_trigger_events_are_attributed_to_the_gateway_verified_user(
+    client, terraform, ansible, audit_client
+):
+    created = client.post(
+        "/environments",
+        json={"environment_type": "staging"},
+        headers={"X-ICOP-User": "alice@example.com"},
+    )
+    env_id = created.json()["id"]
+    client.delete(f"/environments/{env_id}", headers={"X-ICOP-User": "bob@example.com"})
+
+    actors = {c["action"]: c["actor"] for c in audit_client.calls}
+    assert actors["environment.provision_triggered"] == "alice@example.com"
+    assert actors["environment.destroy_triggered"] == "bob@example.com"
+    # The worker's own terminal events are the system's, not a person's.
+    assert actors["environment.ready"] == "system"
+    assert actors["environment.destroyed"] == "system"
+
+
+def test_request_without_gateway_identity_is_marked_unattributed(client, terraform, ansible, audit_client):
+    client.post("/environments", json={"environment_type": "staging"})
+    triggered = next(c for c in audit_client.calls if c["action"] == "environment.provision_triggered")
+    assert triggered["actor"] == "unattributed-internal-call"

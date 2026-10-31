@@ -48,6 +48,7 @@ resource "aws_eks_cluster" "this" {
     subnet_ids              = concat(var.private_subnet_ids, var.public_subnet_ids)
     security_group_ids      = [aws_security_group.cluster.id]
     endpoint_public_access  = var.cluster_endpoint_public_access
+    public_access_cidrs     = var.cluster_endpoint_public_access ? var.cluster_endpoint_public_access_cidrs : null
     endpoint_private_access = true # always on: in-VPC access (the deployment/infrastructure workers, if run as EKS pods themselves later) never depends on the public endpoint toggle
   }
 
@@ -58,6 +59,16 @@ resource "aws_eks_cluster" "this" {
   enabled_cluster_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 
   depends_on = [aws_iam_role_policy_attachment.cluster_policy]
+
+  lifecycle {
+    # Fail the plan, not the apply, if someone enables the public endpoint
+    # without saying who may use it (the provider would otherwise default
+    # to 0.0.0.0/0).
+    precondition {
+      condition     = !var.cluster_endpoint_public_access || length(var.cluster_endpoint_public_access_cidrs) > 0
+      error_message = "cluster_endpoint_public_access is true but cluster_endpoint_public_access_cidrs is empty. Provide the CIDRs that may reach the API server, or disable the public endpoint."
+    }
+  }
 
   tags = var.tags
 }

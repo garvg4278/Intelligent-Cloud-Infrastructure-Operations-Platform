@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from .. import crud, schemas
 from ..audit_client import record_safely
 from ..database import get_db
+from ..identity import caller_identity
 from ..models import EnvironmentStatus, EnvironmentType
 from ..tasks import destroy_environment_task, provision_environment_task
 
@@ -21,7 +22,11 @@ _DESTROYABLE_STATUSES = (
 
 
 @router.post("", response_model=schemas.EnvironmentOut, status_code=status.HTTP_202_ACCEPTED)
-def create_environment(payload: schemas.EnvironmentCreate, db: Session = Depends(get_db)):
+def create_environment(
+    payload: schemas.EnvironmentCreate,
+    db: Session = Depends(get_db),
+    actor: str = Depends(caller_identity),
+):
     existing = crud.get_active_environment_by_type(db, payload.environment_type)
     if existing is not None:
         raise HTTPException(
@@ -32,13 +37,27 @@ def create_environment(payload: schemas.EnvironmentCreate, db: Session = Depends
             ),
         )
 
-    environment = crud.create_environment(db, payload)
-    # No caller identity is used here yet -- same gap as
-    # services/deployment/app/routers/deployments.py's identical comment:
-    # the gateway forwards a verified identity as X-ICOP-User (Phase 6),
-    # this route just doesn't read it yet.
+    try:
+        environment = crud.create_environment(db, payload)
+    except crud.ActiveEnvironmentExists:
+        # Lost a race: another request created the active environment of
+        # this type between the check above and our insert. The partial
+        # unique index (migration 0002) is what actually enforces "one
+        # active environment per type"; the check above only gives the
+        # common case a helpful message.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"an environment of type '{payload.environment_type.value}' is already "
+                "being created or exists -- destroy it first"
+            ),
+        ) from None
+    # The audit actor is the human the gateway authenticated. The task
+    # that runs later is performed by the worker, so its terminal events
+    # stay attributed to "system"; they share this resource_id, which is how
+    # an investigator joins "who asked" to "what happened".
     record_safely(
-        actor="system",
+        actor=actor,
         action="environment.provision_triggered",
         resource_type="environment",
         resource_id=environment.id,
@@ -68,7 +87,11 @@ def list_environments(environment_type: EnvironmentType | None = None, db: Sessi
 @router.delete(
     "/{environment_id}", response_model=schemas.EnvironmentOut, status_code=status.HTTP_202_ACCEPTED
 )
-def destroy_environment(environment_id: str, db: Session = Depends(get_db)):
+def destroy_environment(
+    environment_id: str,
+    db: Session = Depends(get_db),
+    actor: str = Depends(caller_identity),
+):
     environment = crud.get_environment(db, environment_id)
     if environment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="environment not found")
@@ -80,7 +103,7 @@ def destroy_environment(environment_id: str, db: Session = Depends(get_db)):
 
     environment = crud.update_status(db, environment, EnvironmentStatus.destroying)
     record_safely(
-        actor="system",
+        actor=actor,
         action="environment.destroy_triggered",
         resource_type="environment",
         resource_id=environment.id,

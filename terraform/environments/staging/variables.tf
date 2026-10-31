@@ -48,3 +48,8 @@ variable "redis_node_type" {
   type    = string
   default = "cache.t4g.small"
 }
+
+variable "eks_public_access_cidrs" {
+  type        = list(string)
+  description = "CIDRs allowed to reach the EKS public API endpoint (your VPN/office egress and the egress IP of the platform's deployment/infrastructure workers). Required: no default on purpose, so the cluster is never created open to the internet by omission."
+}

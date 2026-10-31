@@ -1,28 +1,47 @@
 FROM python:3.12-slim
 
+# Tool versions are pinned so a rebuild never silently changes the execution
+# environment. Bump deliberately (override with --build-arg or edit here).
+# Each download is verified against the SHA-256 the vendor publishes for that
+# exact release; the build fails if it does not match. kubectl stays within one
+# minor version of the EKS control plane (terraform/*/variables.tf).
+ARG KUBECTL_VERSION=v1.36.6
+ARG HELM_VERSION=v3.22.1
+ARG TERRAFORM_VERSION=1.17.1
+
 # Everything TerraformCLI, AnsibleRunner, and (for post-provision sanity
 # checks) kubectl/helm shell out to. This image alone isn't enough to
 # provision anything real -- it also needs real AWS credentials and a
 # reachable AWS account, both wired up in docker-compose.yml. Same
 # "installed from each project's official method" approach as the
 # deployment service's Dockerfile for kubectl/helm; terraform and the SSM
-# plugin follow the same pattern here.
+# plugin follow the same pattern here. (The SSM plugin is still fetched as
+# "latest": AWS publishes no per-release checksum file to verify against.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl ca-certificates unzip gnupg jq && \
-    # --- kubectl (for post-provision sanity checks against a new cluster) ---
-    curl -fsSL -o /tmp/kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" && \
+    # --- kubectl: exact version, SHA-256 checked against the checksum the
+    #     Kubernetes project publishes for that exact release ---
+    curl -fsSL -o /tmp/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" && \
+    curl -fsSL -o /tmp/kubectl.sha256 "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl.sha256" && \
+    echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum -c - && \
     install -o root -g root -m 0755 /tmp/kubectl /usr/local/bin/kubectl && \
-    rm /tmp/kubectl && \
-    # --- helm ---
-    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash && \
-    # --- terraform: always the current stable release, same "don't hardcode
-    #     a version that goes stale" reasoning as kubectl's stable.txt lookup
-    #     above (see terraform/README.md for why nothing in this repo pins
-    #     an exact Terraform core version either) ---
-    TF_VERSION=$(curl -fsSL https://checkpoint-api.hashicorp.com/v1/check/terraform | python3 -c "import sys,json;print(json.load(sys.stdin)['current_version'])") && \
-    curl -fsSL -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" && \
-    unzip -q /tmp/terraform.zip -d /usr/local/bin && \
-    rm /tmp/terraform.zip && \
+    rm /tmp/kubectl /tmp/kubectl.sha256 && \
+    # --- helm: the release tarball for an exact version, checked against the
+    #     published .sha256sum. (Replaces `curl .../main/scripts/get-helm-3 | bash`,
+    #     which executed whatever the main branch contained at build time.) ---
+    curl -fsSL -o "/tmp/helm-${HELM_VERSION}-linux-amd64.tar.gz" "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" && \
+    curl -fsSL -o /tmp/helm.sha256sum "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum" && \
+    (cd /tmp && sha256sum -c helm.sha256sum) && \
+    tar -xzf "/tmp/helm-${HELM_VERSION}-linux-amd64.tar.gz" -C /tmp linux-amd64/helm && \
+    install -o root -g root -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm && \
+    rm -rf /tmp/linux-amd64 /tmp/helm-*.tar.gz /tmp/helm.sha256sum && \
+    # --- terraform: exact version, zip checked against the vendor's published
+    #     SHA256SUMS for that release (terraform/*/versions.tf requires >= 1.10) ---
+    curl -fsSL -o "/tmp/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" && \
+    curl -fsSL -o /tmp/terraform.sums "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_SHA256SUMS" && \
+    (cd /tmp && grep " terraform_${TERRAFORM_VERSION}_linux_amd64.zip\$" terraform.sums | sha256sum -c -) && \
+    unzip -q "/tmp/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -d /usr/local/bin && \
+    rm "/tmp/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" /tmp/terraform.sums && \
     # --- AWS Session Manager plugin -- required on the controller side for
     #     Ansible's amazon.aws.aws_ssm connection plugin to work at all, see
     #     ansible/README.md for why every host this reaches goes over SSM ---

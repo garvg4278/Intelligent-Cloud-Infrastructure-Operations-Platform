@@ -55,7 +55,7 @@ cd bootstrap && terraform init && terraform apply
 
 # 3. Per environment:
 cd environments/staging
-cp terraform.tfvars.example terraform.tfvars   # edit if your account's AZ names/region differ
+cp terraform.tfvars.example terraform.tfvars   # edit AZ names/region if they differ, and SET eks_public_access_cidrs (required: who may reach the Kubernetes API; 0.0.0.0/0 is rejected)
 terraform init
 terraform plan
 terraform apply

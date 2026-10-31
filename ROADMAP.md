@@ -828,3 +828,28 @@ services are independently deployable and share no library.
    are the next plausible addition.
 5. No "Monitoring Service" as its own thing yet — still the one
    remaining 501 stub on the gateway (see the section above).
+
+## Phase 10 — Follow-up hardening (from a second, external review)
+
+An independent review of the repo was checked claim by claim against the code before
+anything was changed. Most findings were accurate; one was wrong (it called the
+repository public). Fixed here:
+
+| Finding | Fix | Evidence |
+|---|---|---|
+| Audit events for environment/deployment triggers were attributed to `"system"` | Trigger events now record the gateway-verified user (`X-ICOP-User`); worker events stay `"system"` and share the `resource_id`. A request that arrives without the header is recorded as `unattributed-internal-call`, never as a person | tests in `infrastructure` and `deployment` |
+| Check-then-insert race: two simultaneous `POST /environments` could both pass the pre-check and start two Terraform applies | Partial unique index `uq_environments_one_active_per_type` (migration `0002`), `IntegrityError` mapped to `409` | regression test fails on the old code; migration run up/down/up on SQLite (**not yet on Postgres**) |
+| EKS public API endpoint open to any address | `eks_public_access_cidrs` is a required variable (no default); `0.0.0.0/0` is rejected by validation; the plan fails if the public endpoint is on with an empty list | HCL parses; **`terraform validate` not run** (runs in CI) |
+| CI actions pinned to movable tags | All 9 actions pinned to full commit SHAs with a version comment; Dependabot keeps them current. `trivy-action` moved from `0.28.0` to `0.36.0` | SHAs resolved from the upstream repositories; workflow YAML parses |
+| `kubectl`/`helm`/`terraform` fetched as "latest" at build time (and `helm` via `curl \| bash` from `main`) | Exact versions as build args, each download verified against the vendor-published SHA-256; the build fails on mismatch | download-and-verify logic exercised with a stub server incl. tamper cases; **images not built** (no Docker daemon in the review sandbox) |
+
+### Still open (from the same review)
+
+- **The audit service itself is unauthenticated.** Anything that can reach it can write events. Needs service-to-service credentials.
+- **No egress NetworkPolicy**, and same-namespace pods can all talk to each other.
+- **`deployment`/`infrastructure` and their workers still run as root** (see Phase 8).
+- **Deployments still reference `latest`**; moving to image digests needs the GHCR images wired into `gitops/values`.
+- **No per-resource authorization** (a staging-only operator is not distinguishable from a production one) and **no token revocation**.
+- **Destroy has no second approver**, only the role check and the console confirmation.
+- The session-manager plugin in the infrastructure image is still fetched as `latest`; AWS publishes no per-release checksum to verify.
+

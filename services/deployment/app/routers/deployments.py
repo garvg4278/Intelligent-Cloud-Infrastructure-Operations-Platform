@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from .. import crud, schemas
 from ..audit_client import record_safely
 from ..database import get_db
+from ..identity import caller_identity
 from ..models import Environment
 from ..tasks import execute_deployment_task
 
@@ -11,14 +12,17 @@ router = APIRouter(prefix="/deployments", tags=["deployments"])
 
 
 @router.post("", response_model=schemas.DeploymentOut, status_code=status.HTTP_202_ACCEPTED)
-def create_deployment(payload: schemas.DeploymentCreate, db: Session = Depends(get_db)):
+def create_deployment(
+    payload: schemas.DeploymentCreate,
+    db: Session = Depends(get_db),
+    actor: str = Depends(caller_identity),
+):
     deployment = crud.create_deployment(db, payload)
-    # No caller identity is used here yet -- the gateway verifies every
-    # request's identity now (Phase 6) and forwards it as an X-ICOP-User
-    # header, but this route doesn't read that header yet, so this
-    # service still has no user to attribute the trigger to.
+    # Attributed to the human the gateway authenticated (X-ICOP-User). The
+    # worker's later terminal events stay "system" and share this
+    # resource_id, which is how "who asked" joins "what happened".
     record_safely(
-        actor="system",
+        actor=actor,
         action="deployment.triggered",
         resource_type="deployment",
         resource_id=deployment.id,

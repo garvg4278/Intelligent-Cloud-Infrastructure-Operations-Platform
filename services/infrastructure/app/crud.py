@@ -1,5 +1,6 @@
 import uuid
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -10,6 +11,10 @@ from . import models, schemas
 # destroy-then-recreate (see routers/environments.py), not a second
 # concurrent create.
 _INACTIVE_STATUSES = (models.EnvironmentStatus.destroyed,)
+
+
+class ActiveEnvironmentExists(Exception):
+    """The database refused a second active environment of the same type."""
 
 
 def create_environment(db: Session, payload: schemas.EnvironmentCreate) -> models.Environment:
@@ -26,7 +31,11 @@ def create_environment(db: Session, payload: schemas.EnvironmentCreate) -> model
         status=models.EnvironmentStatus.pending,
     )
     db.add(environment)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ActiveEnvironmentExists() from exc
     db.refresh(environment)
     return environment
 

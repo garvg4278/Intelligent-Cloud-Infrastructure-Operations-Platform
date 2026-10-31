@@ -5,3 +5,9 @@
 
 aws_region = "us-east-1"
 azs        = ["us-east-1a", "us-east-1b"]
+
+# REQUIRED -- who may reach the Kubernetes API over the internet. Use specific
+# /32 or office/VPN ranges, never 0.0.0.0/0 (rejected). Include the egress IP
+# of whatever runs kubectl/helm against this cluster, including this
+# platform's own workers if they run outside the VPC.
+eks_public_access_cidrs = ["203.0.113.10/32"] # REPLACE with your real range
