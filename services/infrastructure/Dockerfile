@@ -17,7 +17,7 @@ ARG TERRAFORM_VERSION=1.17.1
 # deployment service's Dockerfile for kubectl/helm; terraform and the SSM
 # plugin follow the same pattern here. (The SSM plugin is still fetched as
 # "latest": AWS publishes no per-release checksum file to verify against.)
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
         curl ca-certificates unzip gnupg jq && \
     # --- kubectl: exact version, SHA-256 checked against the checksum the
     #     Kubernetes project publishes for that exact release ---

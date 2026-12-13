@@ -13,7 +13,7 @@ FROM python:3.12-slim-bookworm
 ARG KUBECTL_VERSION=v1.36.6
 ARG HELM_VERSION=v3.22.1
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends curl ca-certificates && \
     # --- kubectl: exact version, SHA-256 checked against the checksum the
     #     Kubernetes project publishes for that exact release ---
     curl -fsSL -o /tmp/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl" && \

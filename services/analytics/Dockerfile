@@ -2,6 +2,10 @@ FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 
+# Apply the latest Debian security updates at build time; the upstream slim
+# tag is intentionally a moving baseline and may lag the Debian archive.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
