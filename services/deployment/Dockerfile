@@ -10,8 +10,8 @@ FROM python:3.12-slim-bookworm
 # Each download is verified against the SHA-256 the vendor publishes for that
 # exact release; the build fails if it does not match. kubectl stays within one
 # minor version of the EKS control plane (terraform/*/variables.tf).
-ARG KUBECTL_VERSION=v1.36.6
-ARG HELM_VERSION=v3.22.1
+ARG KUBECTL_VERSION=v1.36.8
+ARG HELM_VERSION=v3.22.2
 
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends curl ca-certificates && \
     # --- kubectl: exact version, SHA-256 checked against the checksum the
