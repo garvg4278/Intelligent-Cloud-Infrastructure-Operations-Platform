@@ -1,5 +1,5 @@
 image:
-  repository: icop-deployment
+  repository: ghcr.io/garvg4278/icop-deployment
   tag: latest # see gateway.yaml's comment on this -- same caveat, every service
 
 envFromSecret: icop-deployment-secrets

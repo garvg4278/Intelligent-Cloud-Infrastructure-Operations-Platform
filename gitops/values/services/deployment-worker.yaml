@@ -4,7 +4,7 @@
 # would be consuming that queue. See gitops/README.md's Phase 6 notes for
 # how this got missed the first time through.
 image:
-  repository: icop-deployment # same image as deployment.yaml -- docker-compose.yml's deployment-worker service builds from the exact same Dockerfile, just with a different command, and this mirrors that
+  repository: ghcr.io/garvg4278/icop-deployment # same image as deployment.yaml -- docker-compose.yml's deployment-worker service builds from the exact same Dockerfile, just with a different command, and this mirrors that
   tag: latest
 
 envFromSecret: icop-deployment-secrets

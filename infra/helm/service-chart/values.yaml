@@ -3,7 +3,9 @@ replicaCount: 2
 image:
   repository: icop-auth
   tag: latest
-  pullPolicy: IfNotPresent
+  # GitOps promotes the mutable `latest` tag for staging. Always pulling
+  # prevents a node-local cached image from silently lagging behind CI.
+  pullPolicy: Always
 
 # Real gap this closes: docker-compose.yml runs 20 containers, 5 of which
 # are Celery workers/beat (deployment-worker, alert-worker, alert-beat,

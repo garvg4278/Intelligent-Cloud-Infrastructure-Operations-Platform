@@ -16,3 +16,7 @@ autoscaling:
 
 networkPolicy:
   enabled: true
+
+env:
+  - name: GATEWAY_UPSTREAM
+    value: icop-production-gateway:8000

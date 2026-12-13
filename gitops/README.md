@@ -33,9 +33,9 @@ helm repo add argo https://argoproj.github.io/argo-helm && helm repo update
 kubectl create namespace argocd
 helm install argocd argo/argo-cd -n argocd -f gitops/bootstrap/argocd-values.yaml
 
-# 3. Point root-app.yaml and every ApplicationSet at this repo's real
-#    remote (they all currently say https://github.com/YOUR_ORG/icop-platform.git):
-grep -rl YOUR_ORG gitops/ | xargs sed -i 's#https://github.com/YOUR_ORG/icop-platform.git#<your real remote>#'
+# 3. The checked-in root-app.yaml and ApplicationSets already point at this
+#    repository's canonical remote. If you fork it, replace those repoURL
+#    values with your fork before applying the root application.
 
 # 4. Bootstrap everything else:
 kubectl apply -f gitops/root/root-app.yaml
@@ -102,11 +102,9 @@ argocd cluster add icop-production --name icop-production-cluster
   as everything else in this list: never synced against a live cluster,
   so the actual permission set has been reasoned through against
   `orchestrator.py`/`executor.py`'s real behavior, not observed working.
-- **Every `repoURL` says `YOUR_ORG/icop-platform.git`.** This repo doesn't
-  have a real Git remote yet (it's been worked on as a local checkout /
-  zip export) -- every Application these ApplicationSets produce would
-  fail to sync until that placeholder is replaced with a real one. Step 3
-  above is not optional.
+- **The root manifests use the canonical GitHub remote.** If you fork the
+  project, update the `repoURL` values under `gitops/root/` before applying
+  `root-app.yaml`.
 - **The observability Application deploys into the staging cluster only.**
   Production, as its own separate EKS cluster
   (`terraform/environments/production`), would need its own Prometheus/

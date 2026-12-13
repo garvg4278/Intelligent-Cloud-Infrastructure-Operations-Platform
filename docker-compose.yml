@@ -413,6 +413,7 @@ services:
       ICOP_GRAFANA_URL: ${ICOP_GRAFANA_URL:-http://localhost:3000}
       ICOP_API_DOCS_URL: ${ICOP_API_DOCS_URL:-http://localhost:8000/docs}
       ICOP_SUPPORT_EMAIL: ${ICOP_SUPPORT_EMAIL:-}
+      GATEWAY_UPSTREAM: ${GATEWAY_UPSTREAM:-gateway:8000}
     depends_on:
       gateway:
         condition: service_started

@@ -13,7 +13,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/YOUR_ORG/icop-platform.git # see gitops/README.md
+    repoURL: https://github.com/garvg4278/Intelligent-Cloud-Infrastructure-Operations-Platform.git
     targetRevision: HEAD
     path: gitops/root/resources
     directory:

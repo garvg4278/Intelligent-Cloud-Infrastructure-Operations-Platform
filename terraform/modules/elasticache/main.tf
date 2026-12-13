@@ -44,7 +44,7 @@ resource "aws_security_group" "redis" {
 
 resource "aws_elasticache_replication_group" "this" {
   replication_group_id = "${var.name_prefix}-redis"
-  description           = "ICOP Redis (${var.name_prefix}) -- gateway rate limiting today; job-status cache / throttling counters if those get built"
+  description          = "ICOP Redis (${var.name_prefix}) -- gateway rate limiting today; job-status cache / throttling counters if those get built"
 
   engine         = "redis"
   engine_version = var.engine_version
@@ -56,7 +56,7 @@ resource "aws_elasticache_replication_group" "this" {
   # someone could set inconsistently.
   automatic_failover_enabled = var.num_cache_nodes > 1
 
-  subnet_group_name = aws_elasticache_subnet_group.this.name
+  subnet_group_name  = aws_elasticache_subnet_group.this.name
   security_group_ids = [aws_security_group.redis.id]
 
   at_rest_encryption_enabled = true

@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 
 # Tool versions are pinned so a rebuild never silently changes the execution
 # environment. Bump deliberately (override with --build-arg or edit here).

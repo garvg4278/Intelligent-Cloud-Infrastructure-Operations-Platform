@@ -25,6 +25,7 @@ spec:
           - service: audit
           - service: infrastructure
           - service: infrastructure-worker
+          - service: frontend
 
   template:
     metadata:
@@ -35,14 +36,14 @@ spec:
     spec:
       project: icop
       sources:
-        - repoURL: https://github.com/YOUR_ORG/icop-platform.git
+        - repoURL: https://github.com/garvg4278/Intelligent-Cloud-Infrastructure-Operations-Platform.git
           targetRevision: HEAD
           path: infra/helm/service-chart
           helm:
             valueFiles:
               - $values/gitops/values/environments/production.yaml
               - $values/gitops/values/services/{{.service}}.yaml
-        - repoURL: https://github.com/YOUR_ORG/icop-platform.git
+        - repoURL: https://github.com/garvg4278/Intelligent-Cloud-Infrastructure-Operations-Platform.git
           targetRevision: HEAD
           ref: values
       destination:

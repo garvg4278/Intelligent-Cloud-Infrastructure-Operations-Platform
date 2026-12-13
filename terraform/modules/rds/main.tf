@@ -43,10 +43,10 @@ resource "aws_security_group" "db" {
 
   ingress {
     description     = "Postgres from EKS nodes"
-    from_port        = 5432
-    to_port          = 5432
-    protocol         = "tcp"
-    security_groups  = var.allowed_security_group_ids
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = var.allowed_security_group_ids
   }
 
   egress {
@@ -78,10 +78,10 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids = [aws_security_group.db.id]
   publicly_accessible    = false # v6 of the AWS provider defaults this to false anyway; set explicitly since "nothing here is publicly reachable" is worth stating, not just relying on a provider default
 
-  multi_az                = var.multi_az
-  backup_retention_period  = var.backup_retention_days
-  deletion_protection     = var.deletion_protection
-  skip_final_snapshot     = var.skip_final_snapshot
+  multi_az                  = var.multi_az
+  backup_retention_period   = var.backup_retention_days
+  deletion_protection       = var.deletion_protection
+  skip_final_snapshot       = var.skip_final_snapshot
   final_snapshot_identifier = var.skip_final_snapshot ? null : "${var.name_prefix}-postgres-final"
 
   # Alembic migrations (every service's alembic/env.py, see

@@ -34,7 +34,7 @@ resource "aws_iam_role_policy_attachment" "cluster_policy" {
 
 resource "aws_security_group" "cluster" {
   name        = "${var.name_prefix}-eks-cluster-sg"
-  description = "Additional SG attached to the EKS control plane ENIs, on top of the one EKS creates automatically. Empty of rules today -- a placeholder for things like a future bastion-to-API rule -- but declared here so downstream modules (irsa, and any future bastion module) have a stable SG id to reference."
+  description = "Additional security group for EKS control-plane ENIs; reserved for future bastion-to-API rules."
   vpc_id      = var.vpc_id
   tags        = merge(var.tags, { Name = "${var.name_prefix}-eks-cluster-sg" })
 }

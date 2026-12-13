@@ -140,11 +140,14 @@ jobs:
           - notification
           - audit
           - infrastructure
+          - frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Build image
-        run: docker build -t icop-${{ matrix.service }}:ci services/${{ matrix.service }}
+        run: >-
+          docker build -t icop-${{ matrix.service }}:ci
+          ${{ matrix.service == 'frontend' && 'frontend' || format('services/{0}', matrix.service) }}
 
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -271,11 +274,9 @@ jobs:
         working-directory: ansible
         run: ansible-playbook -i inventory/ci-static.ini playbooks/site.yml --syntax-check
 
-  # Publish one image per service to GitHub Container Registry, tagged with the
-  # commit SHA. Main only, and only after every check above is green.
-  # Nothing consumes these yet: gitops/values/services/*.yaml still reference
-  # `icop-<service>:latest`; point them at ghcr.io/<owner>/icop-<service>:<sha>
-  # (or let Argo CD Image Updater do it) once you want GitOps to deploy them.
+  # Publish every deployable image, including the browser console, to GitHub
+  # Container Registry. The immutable SHA tag is the audit trail; latest keeps
+  # the simple staging GitOps path usable until Image Updater is introduced.
   publish:
     name: publish (${{ matrix.service }})
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -298,6 +299,7 @@ jobs:
           - notification
           - audit
           - infrastructure
+          - frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -309,6 +311,10 @@ jobs:
 
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
-          context: services/${{ matrix.service }}
+          context: ${{ matrix.service == 'frontend' && 'frontend' || format('services/{0}', matrix.service) }}
           push: true
-          tags: ghcr.io/${{ github.repository_owner }}/icop-${{ matrix.service }}:${{ github.sha }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/icop-${{ matrix.service }}:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/icop-${{ matrix.service }}:latest
+          sbom: true
+          provenance: mode=max

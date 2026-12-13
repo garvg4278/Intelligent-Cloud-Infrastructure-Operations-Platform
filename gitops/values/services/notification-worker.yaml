@@ -4,7 +4,7 @@
 # service's automatic alert -> notification handoff) would enqueue
 # deliveries that never go out.
 image:
-  repository: icop-notification
+  repository: ghcr.io/garvg4278/icop-notification
   tag: latest
 
 envFromSecret: icop-notification-secrets

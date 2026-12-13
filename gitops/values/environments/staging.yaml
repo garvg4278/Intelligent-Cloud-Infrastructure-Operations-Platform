@@ -21,3 +21,9 @@ autoscaling:
 # doesn't).
 networkPolicy:
   enabled: true
+
+# Consumed by the frontend nginx template; service-specific values may
+# override this when an environment uses a different gateway release name.
+env:
+  - name: GATEWAY_UPSTREAM
+    value: icop-staging-gateway:8000

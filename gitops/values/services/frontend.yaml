@@ -1,0 +1,19 @@
+# Browser-facing operations console. The image is built by the same CI
+# pipeline as the backend services and is served on nginx's 8080 listener.
+image:
+  repository: ghcr.io/garvg4278/icop-frontend
+  tag: latest
+  pullPolicy: Always
+
+component: frontend
+service:
+  port: 8080
+
+# nginx's /api/ reverse proxy needs the in-cluster gateway DNS name. The
+# environment overlay supplies the correct name for each cluster.
+healthCheck:
+  livenessPath: /
+  readinessPath: /
+
+networkPolicy:
+  enabled: true

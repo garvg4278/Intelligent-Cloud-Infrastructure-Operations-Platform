@@ -2,7 +2,7 @@
 # chart at infra/helm/service-chart with this file layered on top of
 # values/environments/<env>.yaml (see gitops/root/resources/).
 image:
-  repository: icop-auth
+  repository: ghcr.io/garvg4278/icop-auth
   tag: latest # replace with a real image digest/tag once a CI pipeline builds and pushes one -- "latest" is a local-dev convenience, not a real deployment practice (see this directory's README)
 
 # Every ICOP service reads its config from env vars (see

@@ -4,7 +4,7 @@
 # "pending". See services/infrastructure/README.md for the full state
 # machine this worker drives.
 image:
-  repository: icop-infrastructure
+  repository: ghcr.io/garvg4278/icop-infrastructure
   tag: latest
 
 envFromSecret: icop-infrastructure-secrets
